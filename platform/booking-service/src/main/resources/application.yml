@@ -1,0 +1,42 @@
+server:
+  port: ${SERVER_PORT:8086}
+spring:
+  application:
+    name: booking-service
+  datasource:
+    url: ${BOOKING_DB_URL:jdbc:postgresql://localhost:5438/booking_db}
+    username: ${BOOKING_DB_USERNAME:screenhouse}
+    password: ${BOOKING_DB_PASSWORD:screenhouse-local}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:20}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 2000
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+    properties.hibernate.jdbc.time_zone: UTC
+  flyway.enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+security:
+  jwt:
+    secret: ${JWT_SECRET_BASE64:bW92aWUtYm9va2luZy1sb2NhbC1vbmx5LXNlY3JldC1rZXktMzI=}
+services:
+  inventory:
+    url: ${INVENTORY_SERVICE_URL:http://localhost:8085}
+    token: ${INVENTORY_INTERNAL_TOKEN:local-inventory-service-token-change-me}
+booking:
+  internal-token: ${BOOKING_INTERNAL_TOKEN:local-booking-service-token-change-me}
+  expiry-scan-delay: ${BOOKING_EXPIRY_SCAN_DELAY:10000}
+eventing:
+  outbox:
+    poll-delay: ${OUTBOX_POLL_DELAY:250}

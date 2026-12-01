@@ -1,0 +1,21 @@
+server:
+  port: ${SERVER_PORT:8084}
+spring:
+  application:
+    name: showtime-service
+  datasource:
+    url: ${SHOWTIME_DB_URL:jdbc:postgresql://localhost:5436/showtime_db}
+    username: ${SHOWTIME_DB_USERNAME:screenhouse}
+    password: ${SHOWTIME_DB_PASSWORD:screenhouse-local}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:20}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 2000
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+    properties.hibernate.jdbc.time_zone: UTC
+  flyway.enabled: true
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true

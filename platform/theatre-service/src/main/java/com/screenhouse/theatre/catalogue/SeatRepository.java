@@ -1,0 +1,11 @@
+package com.screenhouse.theatre.catalogue;
+
+import java.util.List;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface SeatRepository extends JpaRepository<Seat, UUID> {
+    @EntityGraph(attributePaths = "screen")
+    List<Seat> findByScreenScreenIdOrderByRowLabelAscSeatNumberAsc(UUID screenId);
+}

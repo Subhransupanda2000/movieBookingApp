@@ -1,0 +1,174 @@
+services:
+  kafka:
+    image: apache/kafka:3.8.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    ports:
+      - "29092:29092"
+
+  auth-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: auth_db
+      POSTGRES_USER: screenhouse
+      POSTGRES_PASSWORD: screenhouse-local
+    ports:
+      - "5433:5432"
+    volumes:
+      - auth-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenhouse -d auth_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  movie-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: movie_db
+      POSTGRES_USER: screenhouse
+      POSTGRES_PASSWORD: screenhouse-local
+    ports:
+      - "5434:5432"
+    volumes:
+      - movie-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenhouse -d movie_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  theatre-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: theatre_db
+      POSTGRES_USER: screenhouse
+      POSTGRES_PASSWORD: screenhouse-local
+    ports:
+      - "5435:5432"
+    volumes:
+      - theatre-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenhouse -d theatre_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  showtime-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: showtime_db
+      POSTGRES_USER: screenhouse
+      POSTGRES_PASSWORD: screenhouse-local
+    ports:
+      - "5436:5432"
+    volumes:
+      - showtime-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenhouse -d showtime_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  inventory-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: inventory_db
+      POSTGRES_USER: screenhouse
+      POSTGRES_PASSWORD: screenhouse-local
+    ports:
+      - "5437:5432"
+    volumes:
+      - inventory-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenhouse -d inventory_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  booking-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: booking_db
+      POSTGRES_USER: screenhouse
+      POSTGRES_PASSWORD: screenhouse-local
+    ports:
+      - "5438:5432"
+    volumes:
+      - booking-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenhouse -d booking_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  payment-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: payment_db
+      POSTGRES_USER: screenhouse
+      POSTGRES_PASSWORD: screenhouse-local
+    ports:
+      - "5439:5432"
+    volumes:
+      - payment-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenhouse -d payment_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  notification-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: notification_db
+      POSTGRES_USER: screenhouse
+      POSTGRES_PASSWORD: screenhouse-local
+    ports:
+      - "5440:5432"
+    volumes:
+      - notification-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenhouse -d notification_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  search-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: search_db
+      POSTGRES_USER: screenhouse
+      POSTGRES_PASSWORD: screenhouse-local
+    ports:
+      - "5441:5432"
+    volumes:
+      - search-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U screenhouse -d search_db"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  auth-postgres-data:
+  movie-postgres-data:
+  theatre-postgres-data:
+  showtime-postgres-data:
+  inventory-postgres-data:
+  booking-postgres-data:
+  payment-postgres-data:
+  notification-postgres-data:
+  search-postgres-data:

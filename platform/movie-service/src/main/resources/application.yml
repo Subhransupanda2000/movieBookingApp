@@ -1,0 +1,37 @@
+server:
+  port: ${SERVER_PORT:8082}
+spring:
+  application:
+    name: movie-service
+  datasource:
+    url: ${MOVIE_DB_URL:jdbc:postgresql://localhost:5434/movie_db}
+    username: ${MOVIE_DB_USERNAME:screenhouse}
+    password: ${MOVIE_DB_PASSWORD:screenhouse-local}
+    hikari:
+      maximum-pool-size: ${DB_POOL_MAX:20}
+      minimum-idle: ${DB_POOL_MIN:2}
+      connection-timeout: 2000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+management:
+  endpoints.web.exposure.include: health,info,prometheus
+  endpoint.health.probes.enabled: true
+eventing:
+  outbox:
+    poll-delay: ${OUTBOX_POLL_DELAY:250}
+movie:
+  admin-token: ${MOVIE_ADMIN_TOKEN:local-movie-admin-service-token-change-me}
