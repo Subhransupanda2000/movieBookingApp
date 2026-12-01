@@ -8,6 +8,8 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -15,6 +17,7 @@ import com.screenhouse.auth.account.RefreshToken;
 import com.screenhouse.auth.account.RefreshTokenRepository;
 import com.screenhouse.auth.account.UserAccount;
 import com.screenhouse.auth.account.UserAccountRepository;
+import com.screenhouse.shared.eventing.OutboxStore;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,17 +37,19 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokens;
     private final PasswordEncoder passwords;
     private final JwtEncoder jwtEncoder;
+    private final OutboxStore outbox;
     private final Duration accessTtl;
     private final Duration refreshTtl;
 
     public AuthService(UserAccountRepository users, RefreshTokenRepository refreshTokens,
-                       PasswordEncoder passwords, JwtEncoder jwtEncoder,
+                       PasswordEncoder passwords, JwtEncoder jwtEncoder, OutboxStore outbox,
                        @Value("${security.jwt.access-ttl:PT15M}") Duration accessTtl,
                        @Value("${security.jwt.refresh-ttl:P30D}") Duration refreshTtl) {
         this.users = users;
         this.refreshTokens = refreshTokens;
         this.passwords = passwords;
         this.jwtEncoder = jwtEncoder;
+        this.outbox = outbox;
         this.accessTtl = accessTtl;
         this.refreshTtl = refreshTtl;
     }
@@ -56,6 +61,11 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "An account with this email already exists");
         }
         UserAccount user = users.saveAndFlush(new UserAccount(name.trim(), normalizedEmail, phone, passwords.encode(password)));
+        Map<String, Object> userData = new LinkedHashMap<>();
+        userData.put("userId", user.getUserId());
+        userData.put("name", user.getName());
+        userData.put("phone", user.getPhone());
+        outbox.append("user-registered", user.getUserId().toString(), "user.registered", user.getUserId().toString(), userData);
         return issueTokens(user);
     }
 
@@ -85,12 +95,12 @@ public class AuthService {
     private AuthTokens issueTokens(UserAccount user) {
         Instant now = Instant.now();
         Instant expiresAt = now.plus(accessTtl);
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder().issuer("screenhouse-auth").issuedAt(now).expiresAt(expiresAt)
+                .subject(user.getUserId().toString()).claim("email", user.getEmail())
+                .claim("name", user.getName()).claim("roles", List.of("ROLE_" + user.getRole().name()));
+        if (user.getPhone() != null) claims.claim("phone", user.getPhone());
         String access = jwtEncoder.encode(JwtEncoderParameters.from(
-                JwsHeader.with(MacAlgorithm.HS256).build(),
-                JwtClaimsSet.builder().issuer("screenhouse-auth").issuedAt(now).expiresAt(expiresAt)
-                        .subject(user.getUserId().toString()).claim("email", user.getEmail())
-                        .claim("name", user.getName())
-                        .claim("roles", List.of("ROLE_" + user.getRole().name())).build())).getTokenValue();
+                JwsHeader.with(MacAlgorithm.HS256).build(), claims.build())).getTokenValue();
 
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);

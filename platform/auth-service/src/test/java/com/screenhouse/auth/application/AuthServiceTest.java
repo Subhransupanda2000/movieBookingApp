@@ -7,6 +7,7 @@ import java.util.UUID;
 import com.screenhouse.auth.account.RefreshTokenRepository;
 import com.screenhouse.auth.account.UserAccount;
 import com.screenhouse.auth.account.UserAccountRepository;
+import com.screenhouse.shared.eventing.OutboxStore;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,7 +36,7 @@ class AuthServiceTest {
         refreshTokens = mock(RefreshTokenRepository.class);
         passwords = mock(PasswordEncoder.class);
         jwtEncoder = mock(JwtEncoder.class);
-        service = new AuthService(users, refreshTokens, passwords, jwtEncoder,
+        service = new AuthService(users, refreshTokens, passwords, jwtEncoder, mock(OutboxStore.class),
                 Duration.ofMinutes(15), Duration.ofDays(30));
         when(jwtEncoder.encode(any())).thenReturn(Jwt.withTokenValue("signed-access-token")
                 .header("alg", "HS256").subject(UUID.randomUUID().toString()).build());

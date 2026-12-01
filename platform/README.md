@@ -1,18 +1,22 @@
 # Screenhouse Java platform (implementation in progress)
 
-Java 17 and Spring Boot 3 multi-module workspace. It currently contains the Spring Cloud Gateway, authentication, movie catalogue, theatre management, showtime, seat inventory, booking, and payment services. Each service is a separate deployable Maven module with an owned PostgreSQL database and Flyway schema.
+Java 17 and Spring Boot 3 multi-module workspace. It currently contains the Spring Cloud Gateway, authentication, user profile, movie catalogue, theatre management, showtime, seat inventory, booking, payment, notification, search, review/rating, and admin services. Stateful services own their PostgreSQL databases and Flyway schemas; admin-service delegates catalogue writes and has no database of its own.
 
-## Start the auth database
+## Start local infrastructure
 
 From `platform/`, start the local PostgreSQL databases and Kafka broker:
 
 ```sh
-docker compose up -d auth-postgres movie-postgres theatre-postgres showtime-postgres inventory-postgres booking-postgres payment-postgres notification-postgres search-postgres kafka
+docker compose up -d auth-postgres movie-postgres theatre-postgres showtime-postgres inventory-postgres booking-postgres payment-postgres notification-postgres search-postgres user-postgres review-postgres recommendation-postgres kafka zipkin prometheus grafana
 ```
+
+Prometheus scrapes each service's `/actuator/prometheus` endpoint on its separate management port (9180–9193). Grafana is at `http://localhost:3000` (local defaults `admin` / `admin`); Zipkin is at `http://localhost:9411`. These monitoring ports are bound to loopback by Compose, and Grafana's default credentials are for local development only. When services run on the host, Prometheus reaches them through Docker Desktop's `host.docker.internal`; if services move into Compose/Kubernetes, update Prometheus targets to their service DNS names and keep management endpoints on a private network.
+
+Micrometer publishes HTTP, JVM, Hikari, and Kafka metrics. Brave tracing exports sampled HTTP and Kafka observations to Zipkin, and trace/span IDs are added to application log correlation fields. The default trace sampling rate is 10%; set `TRACING_SAMPLING_PROBABILITY=1.0` for local trace walkthroughs, then use a lower rate sized for production traffic. Grafana provisions a service overview dashboard, and Prometheus evaluates starter alerts for 5xx rate, p95 latency, and pending database connections. Alert notification routing and centralized log storage are not configured yet.
 
 ## Run the services
 
-The booking and payment modules depend on the shared eventing library. Install it once from `platform/` before starting services individually:
+The auth, movie, booking, payment, review, and recommendation modules depend on the shared eventing library. Install it once from `platform/` before starting services individually:
 
 ```sh
 mvn -pl eventing -am -DskipTests install
@@ -22,6 +26,7 @@ Then, in separate terminals from `platform/`:
 
 ```sh
 mvn -pl auth-service spring-boot:run
+mvn -pl user-service spring-boot:run
 mvn -pl api-gateway spring-boot:run
 mvn -pl movie-service spring-boot:run
 mvn -pl search-service spring-boot:run
@@ -31,9 +36,12 @@ mvn -pl inventory-service spring-boot:run
 mvn -pl booking-service spring-boot:run
 mvn -pl payment-service spring-boot:run
 mvn -pl notification-service spring-boot:run
+mvn -pl admin-service spring-boot:run
+mvn -pl review-service spring-boot:run
+mvn -pl recommendation-service spring-boot:run
 ```
 
-The auth service listens on port 8081, movie on 8082, theatre on 8083, showtime on 8084, inventory on 8085, booking on 8086, payment on 8087, notification on 8088, search on 8089, and gateway on 8080. PostgreSQL host ports are 5433–5441; Kafka is available at `localhost:29092`.
+The auth service listens on port 8081, movie on 8082, theatre on 8083, showtime on 8084, inventory on 8085, booking on 8086, payment on 8087, notification on 8088, search on 8089, admin on 8090, user on 8091, review on 8092, recommendation on 8093, and gateway on 8080. PostgreSQL host ports are 5433–5444; Kafka is available at `localhost:29092`.
 
 ## Authentication API
 
@@ -56,6 +64,28 @@ Registration returns `201`; login and refresh return `200`. Login body is `{ "em
 - `GET /api/v1/movies/{movieId}` — movie detail.
 - `GET /api/v1/search/movies?q=dune&genre=Sci-fi&language=English&page=0&size=20` — full-text search over the search service's event-driven PostgreSQL read model. The index converges asynchronously; movie details remain owned by movie-service.
 - `POST /internal/movies` and `PUT /internal/movies/{movieId}` — catalogue writes for trusted admin-service traffic only. These direct movie-service paths are not routed by the public gateway and require `X-Service-Token` matching `MOVIE_ADMIN_TOKEN`. Create bodies include a caller-generated `movieId`, making safe retries possible; writes validate metadata and atomically append a versioned catalogue event.
+- `POST /api/v1/admin/movies` and `PUT /api/v1/admin/movies/{movieId}` — admin-facing catalogue management through the gateway. Requires a JWT carrying `ROLE_ADMIN`; admin-service forwards writes to movie-service with its internal service token. Public registration only creates `CUSTOMER` accounts; administrator provisioning is operator-controlled.
+- `GET /api/v1/users/me` — retrieve the authenticated user's profile. `PUT /api/v1/users/me` updates `{ "name": "Alex Morgan", "phone": "+14155550123", "expectedVersion": 0 }`; stale versions return `409`. Email and credentials remain owned by auth-service; the user service stores profile fields only. Registration events populate profiles asynchronously, with token-based provisioning as a recovery path.
+- `POST /api/v1/reviews` — authenticated users submit `{ "movieId": "...", "rating": 1, "title": "...", "body": "..." }`. One review per user/movie is enforced by a database unique constraint; duplicate identical submissions are idempotent. New and edited reviews enter `PENDING` moderation.
+- `GET /api/v1/reviews/movies/{movieId}` and `/summary` — public published reviews and average/count summary.
+- `GET /api/v1/reviews/moderation/pending` and `PUT /api/v1/reviews/{reviewId}/moderation` — administrator-only queue and publish/hide decisions. Review changes are written to the transactional outbox for downstream recommendation projections.
+- `GET /api/v1/recommendations/trending?limit=20` — public trending list from the local movie/review projections.
+- `GET /api/v1/recommendations/me?limit=20` — authenticated personalized list; uses explicit view/favorite signals and the user's published reviews to build a genre affinity score.
+- `POST /api/v1/recommendations/interactions` — authenticated signal capture. Send `Idempotency-Key` and `{ "movieId": "...", "signalType": "VIEW|FAVORITE|DISMISS" }`; exact retries return the original interaction and key reuse with a different payload returns `409`.
+
+Recommendation is a deterministic baseline heuristic with explainable reasons, not a trained machine-learning model. Its PostgreSQL read model consumes versioned movie and review events from Kafka; a cold projection can return empty lists until those events are replayed. User signals are stored locally with a database uniqueness constraint and transactionally emitted through an outbox.
+
+Example admin create request (send through the gateway with an access token provisioned with `ROLE_ADMIN`):
+
+```http
+POST /api/v1/admin/movies
+Authorization: Bearer <admin-access-token>
+Content-Type: application/json
+```
+
+```json
+{"movieId":"10000000-0000-0000-0000-000000000005","title":"Example","description":"A film description","language":"English","genre":"Drama","durationMinutes":120,"rating":8.0,"releaseDate":"2026-12-01","posterUrl":null,"status":"DRAFT"}
+```
 - `GET /api/v1/theatres?city=New%20York` and `GET /api/v1/theatres/{theatreId}` — active theatres.
 - `GET /api/v1/theatres/{theatreId}/screens` — screens and formats.
 - `GET /api/v1/theatres/{theatreId}/screens/{screenId}/seats` — physical seat layout. Per-show status and holds will belong to the inventory service.

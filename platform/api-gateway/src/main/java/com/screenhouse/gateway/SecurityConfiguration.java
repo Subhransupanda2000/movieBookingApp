@@ -33,9 +33,9 @@ public class SecurityConfiguration {
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http) {
         return http.csrf(ServerHttpSecurity.CsrfSpec::disable)
                 .authorizeExchange(exchange -> exchange
-                        .pathMatchers("/actuator/health", "/api/v1/auth/register", "/api/v1/auth/login",
+                        .pathMatchers("/actuator/health", "/actuator/prometheus", "/api/v1/auth/register", "/api/v1/auth/login",
                                 "/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
-                        .pathMatchers(HttpMethod.GET, "/api/v1/movies/**", "/api/v1/search/**", "/api/v1/theatres/**", "/api/v1/shows/**").permitAll()
+                        .pathMatchers(HttpMethod.GET, "/api/v1/movies/**", "/api/v1/search/**", "/api/v1/reviews/movies/**", "/api/v1/recommendations/trending", "/api/v1/theatres/**", "/api/v1/shows/**").permitAll()
                         .pathMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(resourceServer -> resourceServer.jwt(Customizer.withDefaults()))

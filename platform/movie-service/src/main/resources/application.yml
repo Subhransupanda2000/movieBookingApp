@@ -35,3 +35,14 @@ eventing:
     poll-delay: ${OUTBOX_POLL_DELAY:250}
 movie:
   admin-token: ${MOVIE_ADMIN_TOKEN:local-movie-admin-service-token-change-me}
+
+# Metrics and traces are exposed on an internal management port.
+management.server.port: ${MANAGEMENT_SERVER_PORT:9182}
+management.metrics.tags.service: ${spring.application.name}
+management.tracing.sampling.probability: ${TRACING_SAMPLING_PROBABILITY:0.10}
+management.zipkin.tracing.endpoint: ${ZIPKIN_ENDPOINT:http://localhost:9411/api/v2/spans}
+logging.pattern.correlation: "[${spring.application.name:},%X{traceId:-},%X{spanId:-}] "
+logging.include-application-name: false
+spring.kafka.listener.observation-enabled: true
+spring.kafka.template.observation-enabled: true
+management.metrics.distribution.percentiles-histogram.http.server.requests: true

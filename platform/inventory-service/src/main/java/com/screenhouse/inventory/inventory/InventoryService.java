@@ -54,7 +54,7 @@ public class InventoryService {
         UUID proposedHoldId = UUID.randomUUID();
         Instant expiry = now.plusSeconds(holdTtlSeconds);
         jdbc.update("""
-                INSERT INTO seat_hold (hold_id, show_id, user_id, idempotency_key, status, expires_at, created_at)
+                INSERT INTO seat_hold (hold_id, show_id, user_id, idempotency_key, status, currency, expires_at, created_at)
                 VALUES (?, ?, ?, ?, 'HELD', 'USD', ?, ?)
                 ON CONFLICT (user_id, idempotency_key) DO NOTHING
                 """, proposedHoldId, showId, userId, idempotencyKey, Timestamp.from(expiry), Timestamp.from(now));

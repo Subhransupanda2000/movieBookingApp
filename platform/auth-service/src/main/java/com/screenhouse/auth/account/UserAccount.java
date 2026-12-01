@@ -55,6 +55,7 @@ public class UserAccount {
     public UUID getUserId() { return userId; }
     public String getName() { return name; }
     public String getEmail() { return email; }
+    public String getPhone() { return phone; }
     public String getPasswordHash() { return passwordHash; }
     public Role getRole() { return role; }
 }
