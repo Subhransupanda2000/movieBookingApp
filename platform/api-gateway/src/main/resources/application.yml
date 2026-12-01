@@ -3,8 +3,26 @@ server:
 spring:
   application:
     name: api-gateway
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:300ms}
+      timeout: ${REDIS_TIMEOUT:500ms}
   cloud:
     gateway:
+      default-filters:
+        - name: RequestRateLimiter
+          args:
+            key-resolver: "#{@rateLimitKeyResolver}"
+            redis-rate-limiter.replenishRate: ${GATEWAY_RATE_LIMIT_REPLENISH_RATE:30}
+            redis-rate-limiter.burstCapacity: ${GATEWAY_RATE_LIMIT_BURST_CAPACITY:60}
+            redis-rate-limiter.requestedTokens: 1
+      filter:
+        request-rate-limiter:
+          deny-empty-key: true
+          empty-key-status-code: TOO_MANY_REQUESTS
       httpclient:
         connect-timeout: 1000
         response-timeout: 5s
@@ -73,6 +91,10 @@ management:
 security:
   jwt:
     secret: ${JWT_SECRET_BASE64:bW92aWUtYm9va2luZy1sb2NhbC1vbmx5LXNlY3JldC1rZXktMzI=}
+
+# Redis rate limiting intentionally fails open on Redis command errors in Gateway 4.1.x.
+management.health.redis.enabled: false
+gateway.rate-limit.trusted-proxy-count: ${RATE_LIMIT_TRUSTED_PROXY_COUNT:0}
 
 # Metrics and traces are exposed on an internal management port.
 management.server.port: ${MANAGEMENT_SERVER_PORT:9180}

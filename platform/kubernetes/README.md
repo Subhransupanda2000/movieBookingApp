@@ -6,7 +6,7 @@ The Helm chart deploys all 14 Spring Boot services as stateless Deployments behi
 
 1. Build and push each service image to a registry available to the cluster. Use the same immutable tag for the chart's `global.imageTag`.
 2. Create the `movie-booking-runtime` Secret in the target namespace. Store database URLs, usernames, and passwords for each stateful service, plus JWT and internal service secrets. Use an external secrets operator for production. Do not commit Secret manifests or `.env` files.
-3. Provision Kafka, PostgreSQL databases, Redis, Zipkin, an ingress controller, and metrics-server. Set `global.kafkaBootstrapServers`, `global.redisHost`, `global.redisPort`, and `global.zipkinEndpoint` to reachable endpoints. Inventory treats Redis as an optional seat-map cache and falls back to PostgreSQL on cache failure. If Redis authentication is enabled, create the referenced Secret and set `global.redisPasswordSecretName`; do not put its password in values files.
+3. Provision Kafka, PostgreSQL databases, Redis, Zipkin, an ingress controller, and metrics-server. Set `global.kafkaBootstrapServers`, `global.redisHost`, `global.redisPort`, and `global.zipkinEndpoint` to reachable endpoints. Inventory treats Redis as an optional seat-map cache and falls back to PostgreSQL on cache failure; the gateway uses Redis token buckets for rate limiting and fails open on Redis errors. If Redis authentication is enabled, create the referenced Secret and set `global.redisPasswordSecretName`; do not put its password in values files.
 4. Configure TLS at the ingress controller and set `ingress.tls` and the production hostname in an environment-specific values file.
 
 Each service receives only the keys in its `secretEnv` list. Database keys use this pattern: `<SERVICE>_DB_URL`, `<SERVICE>_DB_USERNAME`, and `<SERVICE>_DB_PASSWORD` (for example, `BOOKING_DB_URL`). Additional required keys are `JWT_SECRET_BASE64`, `INVENTORY_INTERNAL_TOKEN`, `BOOKING_INTERNAL_TOKEN`, `MOVIE_ADMIN_TOKEN`, and `PAYMENT_WEBHOOK_SECRET`. The chart does not provide development fallback secrets.
@@ -18,7 +18,7 @@ kubectl create namespace movie-booking
 kubectl -n movie-booking create secret generic movie-booking-runtime --from-env-file=.env.k8s
 ```
 
-The `.env.k8s` file must contain all keys referenced by the enabled services. Keep it outside source control and restrict access. Production deployments should source these values from a managed secret store.
+The `.env.k8s` file must contain all keys referenced by the enabled services. Keep it outside source control and restrict access. Production deployments should source these values from a managed secret store. Set `services.api-gateway.rateLimitTrustedProxyCount` in the Helm values to match the exact trusted proxy hops that append `X-Forwarded-For`; the chart default uses the direct socket peer and ignores forwarding headers.
 
 ## Build and install
 

@@ -124,6 +124,14 @@ spec:
                   key: {{ $root.Values.global.redisPasswordSecretKey | quote }}
             {{- end }}
             {{- end }}
+            {{- if hasKey $service "rateLimitTrustedProxyCount" }}
+            - name: RATE_LIMIT_TRUSTED_PROXY_COUNT
+              value: {{ $service.rateLimitTrustedProxyCount | quote }}
+            - name: GATEWAY_RATE_LIMIT_REPLENISH_RATE
+              value: {{ $service.rateLimitReplenishRate | quote }}
+            - name: GATEWAY_RATE_LIMIT_BURST_CAPACITY
+              value: {{ $service.rateLimitBurstCapacity | quote }}
+            {{- end }}
             {{- if $service.kafka }}
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: {{ $root.Values.global.kafkaBootstrapServers | quote }}

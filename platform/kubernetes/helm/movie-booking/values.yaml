@@ -160,6 +160,10 @@ services:
     managementPort: 9180
     replicas: 3
     autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 30, cpuUtilization: 60, memoryUtilization: 75 }
+    redis: true
+    rateLimitTrustedProxyCount: 0
+    rateLimitReplenishRate: 30
+    rateLimitBurstCapacity: 60
     secretEnv: [JWT_SECRET_BASE64]
     urls:
       AUTH_SERVICE_URL: { name: auth-service, port: 8081 }

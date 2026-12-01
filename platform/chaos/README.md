@@ -56,7 +56,7 @@ Run the browse k6 scenario during the deletion and check availability, p95/p99, 
 | Kubernetes pod termination | Delete one replica | Deployment creates a replacement and Services route to ready replicas. |
 | Duplicate event | Existing notification consumer uses an event-ID uniqueness key | Unit coverage verifies the insert is idempotent; broker replay needs a disposable topic/event fixture before automating a live drill. |
 | Network delay / packet loss | Not bundled | Use a staging-only network fault tool or service mesh after selecting the cluster CNI; no latency result is claimed here. |
-| Redis outage | Stop `redis` with the Compose drill | Seat map reads bypass the optional cache and fall back to PostgreSQL; hold and booking correctness remains controlled by PostgreSQL. Cache error/miss metrics rise while Redis is down. |
+| Redis outage | Stop `redis` with the Compose drill | Seat map reads bypass the optional cache and fall back to PostgreSQL. Gateway rate limiting fails open so API routes remain available but temporary request caps are not enforced; retain ingress/WAF limits for this condition. Hold and booking correctness remains controlled by PostgreSQL. |
 | Payment-provider timeout | Not applicable yet | Payment currently uses a synchronous sandbox outcome and has no network provider to delay. Add a WireMock/provider fault drill with the real adapter. |
 
 PostgreSQL, Kafka, Redis, network, and payment-provider chaos should be run only after the relevant dependency is provisioned in the test environment. The current scripts do not alter data volumes or delete database records.
