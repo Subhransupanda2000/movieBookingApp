@@ -16,7 +16,7 @@ Run a confirmed drill for 30 seconds:
 ./chaos/Invoke-ComposeFailureDrill.ps1 -Scenario booking-database-outage -DurationSeconds 30 -Confirm
 ```
 
-Supported scenarios are `gateway-outage`, `search-outage`, `kafka-outage`, `booking-database-outage`, and `notification-consumer-pause`. Observe API errors and health, outbox retry behavior, notification delay, and recovery after the service is restored. Kafka consumer lag can be inspected with:
+Supported scenarios are `gateway-outage`, `search-outage`, `kafka-outage`, `redis-outage`, `booking-database-outage`, and `notification-consumer-pause`. Observe API errors and health, outbox retry behavior, notification delay, and recovery after the service is restored. Kafka consumer lag can be inspected with:
 
 ```powershell
 docker compose exec kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --all-groups --describe
@@ -56,7 +56,7 @@ Run the browse k6 scenario during the deletion and check availability, p95/p99, 
 | Kubernetes pod termination | Delete one replica | Deployment creates a replacement and Services route to ready replicas. |
 | Duplicate event | Existing notification consumer uses an event-ID uniqueness key | Unit coverage verifies the insert is idempotent; broker replay needs a disposable topic/event fixture before automating a live drill. |
 | Network delay / packet loss | Not bundled | Use a staging-only network fault tool or service mesh after selecting the cluster CNI; no latency result is claimed here. |
-| Redis outage | Not applicable yet | Redis is not in the current Compose stack or service implementation. Add this drill when Redis becomes an application dependency. |
+| Redis outage | Stop `redis` with the Compose drill | Seat map reads bypass the optional cache and fall back to PostgreSQL; hold and booking correctness remains controlled by PostgreSQL. Cache error/miss metrics rise while Redis is down. |
 | Payment-provider timeout | Not applicable yet | Payment currently uses a synchronous sandbox outcome and has no network provider to delay. Add a WireMock/provider fault drill with the real adapter. |
 
 PostgreSQL, Kafka, Redis, network, and payment-provider chaos should be run only after the relevant dependency is provisioned in the test environment. The current scripts do not alter data volumes or delete database records.

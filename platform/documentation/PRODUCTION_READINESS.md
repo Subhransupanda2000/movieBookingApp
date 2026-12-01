@@ -75,8 +75,8 @@ These targets are proposals for the first production review. Product owners and 
 ## Current release blockers and known limits
 
 - No load results exist yet. The Docker engine, Helm CLI, and a Kubernetes cluster were unavailable during implementation, so the Compose/Kubernetes workloads were not exercised end-to-end.
-- Kubernetes relies on externally managed PostgreSQL, Kafka, Zipkin, ingress, metrics-server, image registry, and runtime Secrets. Their sizing, TLS, backup/restore, and failover have not been verified here.
-- Redis is not yet used by the services or Compose stack. Redis availability/cache failure scenarios are not applicable until integration is implemented.
+- Kubernetes relies on externally managed PostgreSQL, Kafka, Redis, Zipkin, ingress, metrics-server, image registry, and runtime Secrets. Their sizing, TLS, backup/restore, and failover have not been verified here.
+- Inventory uses Redis only as a two-second seat-map read cache. PostgreSQL remains authoritative for holds and confirmed seats; cache reads are advisory and writes evict after commit. Redis outages fail open to PostgreSQL, with a per-process two-second cooldown after a Redis connection failure to avoid repeating timeout calls. Provision and monitor Redis capacity for read relief but do not make it a booking-correctness dependency. Track `inventory_seat_availability_cache_operations_total` by `result` to see hits, misses, and Redis/serialization errors. Redis-backed sessions, rate limiting, and movie/show caches are not implemented.
 - Payment currently uses a sandbox outcome and does not contact a real payment provider. Payment-network timeout, webhook signature behavior against a provider, refunds, and reconciliation require provider integration and dedicated tests before taking real payments.
 - Notification delivery is a mock log operation; email/SMS provider retries and deliverability are not proven.
 - Centralized logs, alert routing, Kafka consumer-lag metrics, outbox backlog metrics, database exporter metrics, and a tested restore procedure still need operations integration.

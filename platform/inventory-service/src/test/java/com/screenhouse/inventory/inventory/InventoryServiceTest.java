@@ -18,7 +18,8 @@ class InventoryServiceTest {
         SeatHoldRepository holds = mock(SeatHoldRepository.class);
         HoldSeatRepository holdSeats = mock(HoldSeatRepository.class);
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
-        InventoryService service = new InventoryService(seats, holds, holdSeats, jdbc, Duration.ofMinutes(5));
+        InventoryService service = new InventoryService(seats, holds, holdSeats, jdbc,
+                mock(SeatAvailabilityReader.class), mock(SeatAvailabilityCache.class), Duration.ofMinutes(5));
         UUID userId = UUID.randomUUID();
         UUID showId = UUID.randomUUID();
         UUID seatId = UUID.randomUUID();
@@ -32,7 +33,8 @@ class InventoryServiceTest {
     @Test
     void requestCannotHoldMoreThanEightSeats() {
         InventoryService service = new InventoryService(mock(ShowSeatRepository.class), mock(SeatHoldRepository.class),
-                mock(HoldSeatRepository.class), mock(JdbcTemplate.class), Duration.ofMinutes(5));
+                mock(HoldSeatRepository.class), mock(JdbcTemplate.class), mock(SeatAvailabilityReader.class),
+                mock(SeatAvailabilityCache.class), Duration.ofMinutes(5));
         List<UUID> nineSeats = java.util.stream.IntStream.range(0, 9).mapToObj(i -> UUID.randomUUID()).toList();
 
         assertThrows(ResponseStatusException.class,

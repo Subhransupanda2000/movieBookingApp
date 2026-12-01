@@ -14,6 +14,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
@@ -22,22 +24,21 @@ public class InventoryService {
     private final SeatHoldRepository holds;
     private final HoldSeatRepository holdSeats;
     private final JdbcTemplate jdbc;
+    private final SeatAvailabilityReader availabilityReader;
+    private final SeatAvailabilityCache availabilityCache;
     private final long holdTtlSeconds;
 
     public InventoryService(ShowSeatRepository seats, SeatHoldRepository holds, HoldSeatRepository holdSeats,
-                            JdbcTemplate jdbc, @Value("${inventory.hold-ttl:PT5M}") java.time.Duration holdTtl) {
+                            JdbcTemplate jdbc, SeatAvailabilityReader availabilityReader, SeatAvailabilityCache availabilityCache,
+                            @Value("${inventory.hold-ttl:PT5M}") java.time.Duration holdTtl) {
         this.seats = seats; this.holds = holds; this.holdSeats = holdSeats; this.jdbc = jdbc;
+        this.availabilityReader = availabilityReader; this.availabilityCache = availabilityCache;
         this.holdTtlSeconds = holdTtl.toSeconds();
         if (holdTtlSeconds < 30) throw new IllegalArgumentException("inventory hold TTL must be at least 30 seconds");
     }
 
-    @Transactional(readOnly = true)
     public List<SeatAvailability> availability(UUID showId) {
-        Instant now = databaseNow();
-        return seats.findByShowIdOrderBySeatId(showId).stream()
-                .map(seat -> new SeatAvailability(seat.getSeatId(), seat.availableAt(now) ? "AVAILABLE" : seat.getStatus(),
-                        seat.getPrice(), seat.getCurrency(), "HELD".equals(seat.getStatus()) && seat.getHoldExpiresAt() != null && seat.getHoldExpiresAt().isAfter(now) ? seat.getHoldExpiresAt() : null))
-                .toList();
+        return availabilityCache.getOrLoad(showId, () -> availabilityReader.load(showId));
     }
 
     @Transactional
@@ -81,6 +82,7 @@ public class InventoryService {
         seats.saveAll(locked);
         List<HoldSeat> selection = locked.stream().map(seat -> new HoldSeat(hold, seat.getSeatId(), seat.getPrice())).toList();
         holdSeats.saveAll(selection);
+        evictAvailabilityAfterCommit(showId);
         return new HoldResult(toResponse(hold, selection), true);
     }
 
@@ -99,6 +101,7 @@ public class InventoryService {
         locked.forEach(ShowSeat::confirm);
         seats.saveAll(locked);
         hold.setStatus("CONFIRMED");
+        evictAvailabilityAfterCommit(hold.getShowId());
         return toResponse(hold, selection);
     }
 
@@ -127,6 +130,20 @@ public class InventoryService {
         locked.forEach(ShowSeat::release);
         seats.saveAll(locked);
         hold.setStatus(newStatus);
+        evictAvailabilityAfterCommit(hold.getShowId());
+    }
+
+    private void evictAvailabilityAfterCommit(UUID showId) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    availabilityCache.evict(showId);
+                }
+            });
+        } else {
+            availabilityCache.evict(showId);
+        }
     }
 
     private HoldResponse toResponse(SeatHold hold, List<HoldSeat> selection) {

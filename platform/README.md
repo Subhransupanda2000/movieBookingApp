@@ -4,7 +4,7 @@ Java 17 and Spring Boot 3 multi-module workspace. It currently contains the Spri
 
 ## Run the complete platform in containers
 
-From `platform/`, build the 14 Spring Boot images and start the services, PostgreSQL databases, Kafka, and monitoring stack:
+From `platform/`, build the 14 Spring Boot images and start the services, PostgreSQL databases, Kafka, the optional Redis seat-map cache, and monitoring stack:
 
 ```sh
 docker compose up --build -d
@@ -127,7 +127,7 @@ Content-Type: application/json
 
 The payment module ships with a sandbox provider, configured by `PAYMENT_SANDBOX_OUTCOME=SUCCEEDED|FAILED|PROCESSING`; it never collects card numbers or makes real charges. Replace the adapter with a real provider integration before accepting payments. Payment records are idempotent per user and booking, and booking callbacks are retried from a durable notification queue. If a provider reports success after the seat hold expires, the payment enters `RECONCILIATION_REQUIRED`; a refund/reconciliation workflow remains to be implemented. Booking and payment state transitions now write Kafka events through a transactional outbox. Outbox delivery is at least once; downstream consumers must deduplicate by `eventId`. The notification service records booking confirmations, cancellations, and failed payments in its own database and logs a mock delivery; configure a real email/SMS provider before user delivery. Internal tokens and all checked-in database credentials are local-development defaults; replace them in deployment.
 
-Booking/payment services confirm or release holds through inventory's internal endpoints using `X-Service-Token`; those endpoints are intentionally not routed by the public gateway. The hold TTL and internal token are configurable with `INVENTORY_HOLD_TTL` and `INVENTORY_INTERNAL_TOKEN`. PostgreSQL row locks, a `(show_id, seat_id)` unique constraint, and a durable idempotency key protect seat ownership. The expiry worker releases expired holds in batches. Redis is not yet used for correctness or availability reads.
+Booking/payment services confirm or release holds through inventory's internal endpoints using `X-Service-Token`; those endpoints are intentionally not routed by the public gateway. The hold TTL and internal token are configurable with `INVENTORY_HOLD_TTL` and `INVENTORY_INTERNAL_TOKEN`. PostgreSQL row locks, a `(show_id, seat_id)` unique constraint, and a durable idempotency key protect seat ownership. The expiry worker releases expired holds in batches. Redis backs a short-lived seat availability read cache only; cache entries are evicted after committed hold changes, and Redis failure falls back to PostgreSQL. After a connection failure, each inventory process bypasses Redis for two seconds to avoid repeating cache timeouts. A concurrent cache fill can leave an advisory seat map stale for up to its two-second TTL, so every hold is revalidated in a PostgreSQL transaction.
 
 Movie, theatre, screen, seat, and showtime sample rows are loaded by Flyway migrations. Read APIs are public through the gateway; account and booking routes require tokens as defined by the gateway security policy.
 

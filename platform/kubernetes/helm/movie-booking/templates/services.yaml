@@ -107,6 +107,23 @@ spec:
               value: {{ $root.Values.global.databasePoolMax | quote }}
             - name: DB_POOL_MIN
               value: {{ $root.Values.global.databasePoolMin | quote }}
+            {{- if $service.redis }}
+            - name: REDIS_HOST
+              value: {{ $root.Values.global.redisHost | quote }}
+            - name: REDIS_PORT
+              value: {{ $root.Values.global.redisPort | quote }}
+            - name: REDIS_CONNECT_TIMEOUT
+              value: {{ $root.Values.global.redisConnectTimeout | quote }}
+            - name: REDIS_TIMEOUT
+              value: {{ $root.Values.global.redisTimeout | quote }}
+            {{- if $root.Values.global.redisPasswordSecretName }}
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $root.Values.global.redisPasswordSecretName | quote }}
+                  key: {{ $root.Values.global.redisPasswordSecretKey | quote }}
+            {{- end }}
+            {{- end }}
             {{- if $service.kafka }}
             - name: KAFKA_BOOTSTRAP_SERVERS
               value: {{ $root.Values.global.kafkaBootstrapServers | quote }}

@@ -8,6 +8,18 @@ x-java-service-environment: &java-service-environment
   ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
 
 services:
+  redis:
+    image: redis:7.4.2-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 2s
+      retries: 10
+    restart: unless-stopped
+
   kafka:
     image: apache/kafka:3.8.0
     environment:
@@ -340,6 +352,10 @@ services:
       SERVER_PORT: "8085"
       MANAGEMENT_SERVER_PORT: "9185"
       INVENTORY_DB_URL: jdbc:postgresql://inventory-postgres:5432/inventory_db
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_CONNECT_TIMEOUT: 300ms
+      REDIS_TIMEOUT: 500ms
       INVENTORY_INTERNAL_TOKEN: ${INVENTORY_INTERNAL_TOKEN:-local-inventory-service-token-change-me}
     ports:
       - "127.0.0.1:8085:8085"

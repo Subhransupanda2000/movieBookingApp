@@ -1,7 +1,7 @@
 [CmdletBinding(SupportsShouldProcess = $true, ConfirmImpact = 'High')]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidateSet('gateway-outage', 'search-outage', 'kafka-outage', 'booking-database-outage', 'notification-consumer-pause')]
+    [ValidateSet('gateway-outage', 'search-outage', 'kafka-outage', 'redis-outage', 'booking-database-outage', 'notification-consumer-pause')]
     [string]$Scenario,
 
     [ValidateRange(5, 300)]
@@ -12,6 +12,7 @@ $serviceByScenario = @{
     'gateway-outage' = 'api-gateway'
     'search-outage' = 'search-service'
     'kafka-outage' = 'kafka'
+    'redis-outage' = 'redis'
     'booking-database-outage' = 'booking-postgres'
     'notification-consumer-pause' = 'notification-service'
 }

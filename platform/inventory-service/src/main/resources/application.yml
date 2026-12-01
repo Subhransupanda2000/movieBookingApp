@@ -17,6 +17,13 @@ spring:
     hibernate.ddl-auto: validate
     properties.hibernate.jdbc.time_zone: UTC
   flyway.enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:300ms}
+      timeout: ${REDIS_TIMEOUT:500ms}
 management:
   endpoints.web.exposure.include: health,info,prometheus
   endpoint.health.probes.enabled: true
@@ -27,6 +34,11 @@ inventory:
   hold-ttl: ${INVENTORY_HOLD_TTL:PT5M}
   expiry-scan-delay: ${INVENTORY_EXPIRY_SCAN_DELAY:10000}
   internal-token: ${INVENTORY_INTERNAL_TOKEN:local-inventory-service-token-change-me}
+  cache:
+    availability-ttl: ${INVENTORY_AVAILABILITY_CACHE_TTL:PT2S}
+
+# Redis is an optional read cache; its health must not mark seat inventory unavailable.
+management.health.redis.enabled: false
 
 # Metrics and traces are exposed on an internal management port.
 management.server.port: ${MANAGEMENT_SERVER_PORT:9185}

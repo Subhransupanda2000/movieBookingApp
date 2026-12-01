@@ -8,6 +8,13 @@ global:
   imagePullSecrets: []
   runtimeSecretName: movie-booking-runtime
   kafkaBootstrapServers: kafka.kafka.svc.cluster.local:9092
+  redisHost: redis-master.redis.svc.cluster.local
+  redisPort: 6379
+  redisConnectTimeout: 300ms
+  redisTimeout: 500ms
+  # Set when the managed Redis endpoint requires authentication. Store credentials in a Secret.
+  redisPasswordSecretName: ""
+  redisPasswordSecretKey: redis-password
   zipkinEndpoint: http://zipkin.monitoring.svc.cluster.local:9411/api/v2/spans
   tracingSamplingProbability: "0.10"
   databasePoolMax: 10
@@ -84,6 +91,7 @@ services:
     managementPort: 9185
     replicas: 3
     autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 20, cpuUtilization: 65, memoryUtilization: 75 }
+    redis: true
     secretEnv: [JWT_SECRET_BASE64, INVENTORY_DB_URL, INVENTORY_DB_USERNAME, INVENTORY_DB_PASSWORD, INVENTORY_INTERNAL_TOKEN]
 
   booking-service:
