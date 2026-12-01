@@ -3,15 +3,42 @@ groups:
     rules:
       - alert: ScreenhouseHighServerErrorRate
         expr: |
-          sum by (service) (rate(http_server_requests_seconds_count{job="screenhouse-services",status=~"5.."}[5m]))
-          / clamp_min(sum by (service) (rate(http_server_requests_seconds_count{job="screenhouse-services"}[5m])), 0.01)
-          > 0.05
+          (
+            sum by (service) (rate(http_server_requests_seconds_count{job="screenhouse-services",status=~"5.."}[5m]))
+            / clamp_min(sum by (service) (rate(http_server_requests_seconds_count{job="screenhouse-services"}[5m])), 0.01)
+          ) > 0.001
+          and on (service)
+          sum by (service) (rate(http_server_requests_seconds_count{job="screenhouse-services"}[5m])) > 1
         for: 5m
         labels:
           severity: warning
         annotations:
           summary: "{{ $labels.service }} has an elevated HTTP 5xx rate"
-          description: "The 5xx share has exceeded 5% for five minutes."
+          description: "The 5xx share has exceeded 0.1% for five minutes while request volume is above one request per second."
+
+      - alert: ScreenhouseCriticalServerErrorRate
+        expr: |
+          (
+            sum by (service) (rate(http_server_requests_seconds_count{job="screenhouse-services",status=~"5.."}[5m]))
+            / clamp_min(sum by (service) (rate(http_server_requests_seconds_count{job="screenhouse-services"}[5m])), 0.01)
+          ) > 0.05
+          and on (service)
+          sum by (service) (rate(http_server_requests_seconds_count{job="screenhouse-services"}[5m])) > 1
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} has a critical HTTP 5xx rate"
+          description: "The 5xx share has exceeded 5% for two minutes."
+
+      - alert: ScreenhouseServiceDown
+        expr: up{job="screenhouse-services"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.service }} is not being scraped"
+          description: "Check the service health endpoint, container readiness, and network path."
 
       - alert: ScreenhouseHighP95Latency
         expr: |
@@ -32,3 +59,27 @@ groups:
         annotations:
           summary: "{{ $labels.service }} is waiting for database connections"
           description: "Check connection-pool capacity, transaction duration, and database health."
+
+      - alert: ScreenhouseDatabasePoolNearLimit
+        expr: |
+          hikaricp_connections_active{job="screenhouse-services"}
+          / clamp_min(hikaricp_connections_max{job="screenhouse-services"}, 1)
+          > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} database pool is over 85% active"
+          description: "Check pool wait time, transaction duration, HPA replica count, and database connection limits."
+
+      - alert: ScreenhouseJvmHeapNearLimit
+        expr: |
+          jvm_memory_used_bytes{area="heap",job="screenhouse-services"}
+          / clamp_min(jvm_memory_max_bytes{area="heap",job="screenhouse-services"}, 1)
+          > 0.85
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.service }} JVM heap is over 85% of its maximum"
+          description: "Check allocation rate, heap after garbage collection, and container memory headroom."

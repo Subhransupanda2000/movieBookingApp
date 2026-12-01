@@ -19,6 +19,10 @@ For Kubernetes deployment through Helm, external secret setup, ingress, autoscal
 
 Prometheus scrapes each service's `/actuator/prometheus` endpoint by Compose DNS on management ports 9180–9193. Grafana is at `http://localhost:3000` (local defaults `admin` / `admin`); Zipkin is at `http://localhost:9411`. Monitoring UI ports are bound to loopback, and Grafana's default credentials are for local development only. If running services directly on the host instead of Compose, change Prometheus targets to the host's management ports and keep management endpoints on a private network.
 
+Performance profiles are in [load-tests/README.md](load-tests/README.md), repeatable local dependency outage drills are in [chaos/README.md](chaos/README.md), and planning assumptions/release gates are in [documentation/PRODUCTION_READINESS.md](documentation/PRODUCTION_READINESS.md). Their thresholds are proposed targets; no capacity result is claimed until a representative load test has run.
+
+The repository GitHub Actions workflow runs Maven verification, Compose/Prometheus/Helm validation, and JavaScript/PowerShell syntax checks, then builds all service images without publishing them. Registry publishing and cluster deployment remain environment-specific release steps.
+
 Micrometer publishes HTTP, JVM, Hikari, and Kafka metrics. Brave tracing exports sampled HTTP and Kafka observations to Zipkin, and trace/span IDs are added to application log correlation fields. The default trace sampling rate is 10%; set `TRACING_SAMPLING_PROBABILITY=1.0` for local trace walkthroughs, then use a lower rate sized for production traffic. Grafana provisions a service overview dashboard, and Prometheus evaluates starter alerts for 5xx rate, p95 latency, and pending database connections. Alert notification routing and centralized log storage are not configured yet.
 
 ## Run the services

@@ -1,0 +1,5 @@
+services:
+  booking-service:
+    environment:
+      DB_POOL_MAX: "1"
+      DB_POOL_MIN: "1"
