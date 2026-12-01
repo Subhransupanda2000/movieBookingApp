@@ -1,0 +1,17 @@
+{{- $root := . -}}
+{{- range $name, $service := .Values.services }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "movie-booking.serviceName" (dict "root" $root "name" $name) }}
+  labels:
+    {{- include "movie-booking.labels" $root | nindent 4 }}
+    app.kubernetes.io/name: {{ $name }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+      app.kubernetes.io/instance: {{ $root.Release.Name }}
+{{- end }}

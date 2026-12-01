@@ -1,0 +1,67 @@
+{{- if .Values.networkPolicy.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "movie-booking.fullname" . }}-ingress
+  labels:
+    {{- include "movie-booking.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: movie-booking
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: movie-booking
+      ports:
+        - { protocol: TCP, port: 8080 }
+        - { protocol: TCP, port: 8081 }
+        - { protocol: TCP, port: 8082 }
+        - { protocol: TCP, port: 8083 }
+        - { protocol: TCP, port: 8084 }
+        - { protocol: TCP, port: 8085 }
+        - { protocol: TCP, port: 8086 }
+        - { protocol: TCP, port: 8087 }
+        - { protocol: TCP, port: 8088 }
+        - { protocol: TCP, port: 8089 }
+        - { protocol: TCP, port: 8090 }
+        - { protocol: TCP, port: 8091 }
+        - { protocol: TCP, port: 8092 }
+        - { protocol: TCP, port: 8093 }
+    {{- if .Values.ingress.enabled }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.ingressControllerNamespace | quote }}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/component: controller
+      ports:
+        - { protocol: TCP, port: 8080 }
+    {{- end }}
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicy.monitoringNamespace | quote }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .Values.networkPolicy.monitoringPodSelector | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: 9180 }
+        - { protocol: TCP, port: 9181 }
+        - { protocol: TCP, port: 9182 }
+        - { protocol: TCP, port: 9183 }
+        - { protocol: TCP, port: 9184 }
+        - { protocol: TCP, port: 9185 }
+        - { protocol: TCP, port: 9186 }
+        - { protocol: TCP, port: 9187 }
+        - { protocol: TCP, port: 9188 }
+        - { protocol: TCP, port: 9189 }
+        - { protocol: TCP, port: 9190 }
+        - { protocol: TCP, port: 9191 }
+        - { protocol: TCP, port: 9192 }
+        - { protocol: TCP, port: 9193 }
+{{- end }}

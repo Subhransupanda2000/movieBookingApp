@@ -1,0 +1,26 @@
+# Merge this job into Prometheus' scrape_configs when Prometheus runs in Kubernetes.
+# Its ServiceAccount needs get/list/watch access to pods in the movie-booking namespace.
+- job_name: movie-booking-pods
+  kubernetes_sd_configs:
+    - role: pod
+      namespaces:
+        names:
+          - movie-booking
+  relabel_configs:
+    - source_labels: [__meta_kubernetes_pod_label_app_kubernetes_io_part_of]
+      action: keep
+      regex: movie-booking
+    - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+      action: keep
+      regex: "true"
+    - source_labels: [__meta_kubernetes_pod_ip, __meta_kubernetes_pod_annotation_prometheus_io_port]
+      separator: ";"
+      regex: "(.+);(\\d+)"
+      replacement: "$1:$2"
+      target_label: __address__
+    - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_path]
+      action: replace
+      target_label: __metrics_path__
+    - source_labels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_name]
+      separator: "/"
+      target_label: instance

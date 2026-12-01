@@ -15,6 +15,8 @@ The API is available through the gateway at `http://localhost:8080`. Service por
 
 Images use the shared multi-stage [Dockerfile](Dockerfile): Maven packages one selected module and its reactor dependencies, and the runtime stage runs the executable Spring Boot jar as a non-root user. Compose waits for database, Kafka, and dependent service health checks before starting callers.
 
+For Kubernetes deployment through Helm, external secret setup, ingress, autoscaling, and Prometheus pod discovery, see the [Kubernetes deployment guide](kubernetes/README.md).
+
 Prometheus scrapes each service's `/actuator/prometheus` endpoint by Compose DNS on management ports 9180–9193. Grafana is at `http://localhost:3000` (local defaults `admin` / `admin`); Zipkin is at `http://localhost:9411`. Monitoring UI ports are bound to loopback, and Grafana's default credentials are for local development only. If running services directly on the host instead of Compose, change Prometheus targets to the host's management ports and keep management endpoints on a private network.
 
 Micrometer publishes HTTP, JVM, Hikari, and Kafka metrics. Brave tracing exports sampled HTTP and Kafka observations to Zipkin, and trace/span IDs are added to application log correlation fields. The default trace sampling rate is 10%; set `TRACING_SAMPLING_PROBABILITY=1.0` for local trace walkthroughs, then use a lower rate sized for production traffic. Grafana provisions a service overview dashboard, and Prometheus evaluates starter alerts for 5xx rate, p95 latency, and pending database connections. Alert notification routing and centralized log storage are not configured yet.

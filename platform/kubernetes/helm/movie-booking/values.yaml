@@ -1,0 +1,168 @@
+fullnameOverride: ""
+
+global:
+  # Override these with an image registry and immutable release tag before deployment.
+  imageRegistry: screenhouse
+  imageTag: local
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+  runtimeSecretName: movie-booking-runtime
+  kafkaBootstrapServers: kafka.kafka.svc.cluster.local:9092
+  zipkinEndpoint: http://zipkin.monitoring.svc.cluster.local:9411/api/v2/spans
+  tracingSamplingProbability: "0.10"
+  databasePoolMax: 10
+  databasePoolMin: 2
+  terminationGracePeriodSeconds: 30
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+ingress:
+  enabled: false
+  className: nginx
+  annotations: {}
+  hosts:
+    - host: movie-booking.example.com
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+networkPolicy:
+  # Enable after confirming the cluster CNI enforces Kubernetes NetworkPolicies.
+  enabled: false
+  ingressControllerNamespace: ingress-nginx
+  monitoringNamespace: monitoring
+  monitoringPodSelector:
+    app.kubernetes.io/name: prometheus
+
+services:
+  auth-service:
+    port: 8081
+    managementPort: 9181
+    replicas: 2
+    kafka: true
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 12, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [JWT_SECRET_BASE64, AUTH_DB_URL, AUTH_DB_USERNAME, AUTH_DB_PASSWORD]
+
+  user-service:
+    port: 8091
+    managementPort: 9191
+    replicas: 2
+    kafka: true
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 10, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [JWT_SECRET_BASE64, USER_DB_URL, USER_DB_USERNAME, USER_DB_PASSWORD]
+
+  movie-service:
+    port: 8082
+    managementPort: 9182
+    replicas: 2
+    kafka: true
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 10, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [JWT_SECRET_BASE64, MOVIE_DB_URL, MOVIE_DB_USERNAME, MOVIE_DB_PASSWORD, MOVIE_ADMIN_TOKEN]
+
+  theatre-service:
+    port: 8083
+    managementPort: 9183
+    replicas: 2
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 8, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [THEATRE_DB_URL, THEATRE_DB_USERNAME, THEATRE_DB_PASSWORD]
+
+  showtime-service:
+    port: 8084
+    managementPort: 9184
+    replicas: 2
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 8, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [SHOWTIME_DB_URL, SHOWTIME_DB_USERNAME, SHOWTIME_DB_PASSWORD]
+
+  inventory-service:
+    port: 8085
+    managementPort: 9185
+    replicas: 3
+    autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 20, cpuUtilization: 65, memoryUtilization: 75 }
+    secretEnv: [JWT_SECRET_BASE64, INVENTORY_DB_URL, INVENTORY_DB_USERNAME, INVENTORY_DB_PASSWORD, INVENTORY_INTERNAL_TOKEN]
+
+  booking-service:
+    port: 8086
+    managementPort: 9186
+    replicas: 3
+    kafka: true
+    autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 20, cpuUtilization: 65, memoryUtilization: 75 }
+    secretEnv: [JWT_SECRET_BASE64, BOOKING_DB_URL, BOOKING_DB_USERNAME, BOOKING_DB_PASSWORD, INVENTORY_INTERNAL_TOKEN, BOOKING_INTERNAL_TOKEN]
+    urls:
+      INVENTORY_SERVICE_URL: { name: inventory-service, port: 8085 }
+
+  payment-service:
+    port: 8087
+    managementPort: 9187
+    replicas: 2
+    kafka: true
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 12, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [JWT_SECRET_BASE64, PAYMENT_DB_URL, PAYMENT_DB_USERNAME, PAYMENT_DB_PASSWORD, BOOKING_INTERNAL_TOKEN, PAYMENT_WEBHOOK_SECRET]
+    urls:
+      BOOKING_SERVICE_URL: { name: booking-service, port: 8086 }
+
+  notification-service:
+    port: 8088
+    managementPort: 9188
+    replicas: 2
+    kafka: true
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 10, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [NOTIFICATION_DB_URL, NOTIFICATION_DB_USERNAME, NOTIFICATION_DB_PASSWORD]
+
+  search-service:
+    port: 8089
+    managementPort: 9189
+    replicas: 2
+    kafka: true
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 12, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [SEARCH_DB_URL, SEARCH_DB_USERNAME, SEARCH_DB_PASSWORD]
+
+  admin-service:
+    port: 8090
+    managementPort: 9190
+    replicas: 2
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 6, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [JWT_SECRET_BASE64, MOVIE_ADMIN_TOKEN]
+    urls:
+      MOVIE_SERVICE_URL: { name: movie-service, port: 8082 }
+
+  review-service:
+    port: 8092
+    managementPort: 9192
+    replicas: 2
+    kafka: true
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 10, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [JWT_SECRET_BASE64, REVIEW_DB_URL, REVIEW_DB_USERNAME, REVIEW_DB_PASSWORD]
+
+  recommendation-service:
+    port: 8093
+    managementPort: 9193
+    replicas: 2
+    kafka: true
+    autoscaling: { enabled: true, minReplicas: 2, maxReplicas: 8, cpuUtilization: 70, memoryUtilization: 80 }
+    secretEnv: [JWT_SECRET_BASE64, RECOMMENDATION_DB_URL, RECOMMENDATION_DB_USERNAME, RECOMMENDATION_DB_PASSWORD]
+
+  api-gateway:
+    port: 8080
+    managementPort: 9180
+    replicas: 3
+    autoscaling: { enabled: true, minReplicas: 3, maxReplicas: 30, cpuUtilization: 60, memoryUtilization: 75 }
+    secretEnv: [JWT_SECRET_BASE64]
+    urls:
+      AUTH_SERVICE_URL: { name: auth-service, port: 8081 }
+      USER_SERVICE_URL: { name: user-service, port: 8091 }
+      REVIEW_SERVICE_URL: { name: review-service, port: 8092 }
+      RECOMMENDATION_SERVICE_URL: { name: recommendation-service, port: 8093 }
+      MOVIE_SERVICE_URL: { name: movie-service, port: 8082 }
+      SEARCH_SERVICE_URL: { name: search-service, port: 8089 }
+      THEATRE_SERVICE_URL: { name: theatre-service, port: 8083 }
+      INVENTORY_SERVICE_URL: { name: inventory-service, port: 8085 }
+      SHOWTIME_SERVICE_URL: { name: showtime-service, port: 8084 }
+      BOOKING_SERVICE_URL: { name: booking-service, port: 8086 }
+      PAYMENT_SERVICE_URL: { name: payment-service, port: 8087 }
+      ADMIN_SERVICE_URL: { name: admin-service, port: 8090 }
