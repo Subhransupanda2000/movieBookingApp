@@ -1,3 +1,12 @@
+x-java-service-defaults: &java-service-defaults
+  init: true
+  restart: unless-stopped
+
+x-java-service-environment: &java-service-environment
+  JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:-bW92aWUtYm9va2luZy1sb2NhbC1vbmx5LXNlY3JldC1rZXktMzI=}
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+
 services:
   kafka:
     image: apache/kafka:3.8.0
@@ -17,6 +26,12 @@ services:
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
     ports:
       - "29092:29092"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
 
   auth-postgres:
     image: postgres:16-alpine
@@ -209,6 +224,338 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  auth-service:
+    <<: *java-service-defaults
+    image: screenhouse/auth-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: auth-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8081"
+      MANAGEMENT_SERVER_PORT: "9181"
+      AUTH_DB_URL: jdbc:postgresql://auth-postgres:5432/auth_db
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      auth-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  user-service:
+    <<: *java-service-defaults
+    image: screenhouse/user-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: user-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8091"
+      MANAGEMENT_SERVER_PORT: "9191"
+      USER_DB_URL: jdbc:postgresql://user-postgres:5432/user_db
+    ports:
+      - "127.0.0.1:8091:8091"
+    depends_on:
+      user-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  movie-service:
+    <<: *java-service-defaults
+    image: screenhouse/movie-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: movie-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8082"
+      MANAGEMENT_SERVER_PORT: "9182"
+      MOVIE_DB_URL: jdbc:postgresql://movie-postgres:5432/movie_db
+      MOVIE_ADMIN_TOKEN: ${MOVIE_ADMIN_TOKEN:-local-movie-admin-service-token-change-me}
+    ports:
+      - "127.0.0.1:8082:8082"
+    depends_on:
+      movie-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  theatre-service:
+    <<: *java-service-defaults
+    image: screenhouse/theatre-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: theatre-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8083"
+      MANAGEMENT_SERVER_PORT: "9183"
+      THEATRE_DB_URL: jdbc:postgresql://theatre-postgres:5432/theatre_db
+    ports:
+      - "127.0.0.1:8083:8083"
+    depends_on:
+      theatre-postgres:
+        condition: service_healthy
+
+  showtime-service:
+    <<: *java-service-defaults
+    image: screenhouse/showtime-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: showtime-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8084"
+      MANAGEMENT_SERVER_PORT: "9184"
+      SHOWTIME_DB_URL: jdbc:postgresql://showtime-postgres:5432/showtime_db
+    ports:
+      - "127.0.0.1:8084:8084"
+    depends_on:
+      showtime-postgres:
+        condition: service_healthy
+
+  inventory-service:
+    <<: *java-service-defaults
+    image: screenhouse/inventory-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: inventory-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8085"
+      MANAGEMENT_SERVER_PORT: "9185"
+      INVENTORY_DB_URL: jdbc:postgresql://inventory-postgres:5432/inventory_db
+      INVENTORY_INTERNAL_TOKEN: ${INVENTORY_INTERNAL_TOKEN:-local-inventory-service-token-change-me}
+    ports:
+      - "127.0.0.1:8085:8085"
+    depends_on:
+      inventory-postgres:
+        condition: service_healthy
+
+  booking-service:
+    <<: *java-service-defaults
+    image: screenhouse/booking-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: booking-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8086"
+      MANAGEMENT_SERVER_PORT: "9186"
+      BOOKING_DB_URL: jdbc:postgresql://booking-postgres:5432/booking_db
+      INVENTORY_SERVICE_URL: http://inventory-service:8085
+      INVENTORY_INTERNAL_TOKEN: ${INVENTORY_INTERNAL_TOKEN:-local-inventory-service-token-change-me}
+      BOOKING_INTERNAL_TOKEN: ${BOOKING_INTERNAL_TOKEN:-local-booking-service-token-change-me}
+    ports:
+      - "127.0.0.1:8086:8086"
+    depends_on:
+      booking-postgres:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  payment-service:
+    <<: *java-service-defaults
+    image: screenhouse/payment-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: payment-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8087"
+      MANAGEMENT_SERVER_PORT: "9187"
+      PAYMENT_DB_URL: jdbc:postgresql://payment-postgres:5432/payment_db
+      BOOKING_SERVICE_URL: http://booking-service:8086
+      BOOKING_INTERNAL_TOKEN: ${BOOKING_INTERNAL_TOKEN:-local-booking-service-token-change-me}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-local-payment-webhook-secret-change-me-32chars}
+    ports:
+      - "127.0.0.1:8087:8087"
+    depends_on:
+      payment-postgres:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  notification-service:
+    <<: *java-service-defaults
+    image: screenhouse/notification-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: notification-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8088"
+      MANAGEMENT_SERVER_PORT: "9188"
+      NOTIFICATION_DB_URL: jdbc:postgresql://notification-postgres:5432/notification_db
+    ports:
+      - "127.0.0.1:8088:8088"
+    depends_on:
+      notification-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  search-service:
+    <<: *java-service-defaults
+    image: screenhouse/search-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: search-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8089"
+      MANAGEMENT_SERVER_PORT: "9189"
+      SEARCH_DB_URL: jdbc:postgresql://search-postgres:5432/search_db
+    ports:
+      - "127.0.0.1:8089:8089"
+    depends_on:
+      search-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  admin-service:
+    <<: *java-service-defaults
+    image: screenhouse/admin-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: admin-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8090"
+      MANAGEMENT_SERVER_PORT: "9190"
+      MOVIE_SERVICE_URL: http://movie-service:8082
+      MOVIE_ADMIN_TOKEN: ${MOVIE_ADMIN_TOKEN:-local-movie-admin-service-token-change-me}
+    ports:
+      - "127.0.0.1:8090:8090"
+    depends_on:
+      movie-service:
+        condition: service_healthy
+
+  review-service:
+    <<: *java-service-defaults
+    image: screenhouse/review-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: review-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8092"
+      MANAGEMENT_SERVER_PORT: "9192"
+      REVIEW_DB_URL: jdbc:postgresql://review-postgres:5432/review_db
+    ports:
+      - "127.0.0.1:8092:8092"
+    depends_on:
+      review-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  recommendation-service:
+    <<: *java-service-defaults
+    image: screenhouse/recommendation-service:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: recommendation-service
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8093"
+      MANAGEMENT_SERVER_PORT: "9193"
+      RECOMMENDATION_DB_URL: jdbc:postgresql://recommendation-postgres:5432/recommendation_db
+    ports:
+      - "127.0.0.1:8093:8093"
+    depends_on:
+      recommendation-postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  api-gateway:
+    <<: *java-service-defaults
+    image: screenhouse/api-gateway:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        SERVICE_MODULE: api-gateway
+    environment:
+      <<: *java-service-environment
+      SERVER_PORT: "8080"
+      MANAGEMENT_SERVER_PORT: "9180"
+      AUTH_SERVICE_URL: http://auth-service:8081
+      USER_SERVICE_URL: http://user-service:8091
+      REVIEW_SERVICE_URL: http://review-service:8092
+      RECOMMENDATION_SERVICE_URL: http://recommendation-service:8093
+      MOVIE_SERVICE_URL: http://movie-service:8082
+      SEARCH_SERVICE_URL: http://search-service:8089
+      THEATRE_SERVICE_URL: http://theatre-service:8083
+      INVENTORY_SERVICE_URL: http://inventory-service:8085
+      SHOWTIME_SERVICE_URL: http://showtime-service:8084
+      BOOKING_SERVICE_URL: http://booking-service:8086
+      PAYMENT_SERVICE_URL: http://payment-service:8087
+      ADMIN_SERVICE_URL: http://admin-service:8090
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      user-service:
+        condition: service_healthy
+      movie-service:
+        condition: service_healthy
+      theatre-service:
+        condition: service_healthy
+      showtime-service:
+        condition: service_healthy
+      inventory-service:
+        condition: service_healthy
+      booking-service:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+      search-service:
+        condition: service_healthy
+      admin-service:
+        condition: service_healthy
+      review-service:
+        condition: service_healthy
+      recommendation-service:
+        condition: service_healthy
 
   zipkin:
     image: openzipkin/zipkin:3.6.1

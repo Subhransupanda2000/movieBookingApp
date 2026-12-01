@@ -10,33 +10,33 @@ scrape_configs:
   - job_name: screenhouse-services
     metrics_path: /actuator/prometheus
     static_configs:
-      - targets: ["host.docker.internal:9180"]
+      - targets: ["api-gateway:9180"]
         labels: { service: api-gateway }
-      - targets: ["host.docker.internal:9181"]
+      - targets: ["auth-service:9181"]
         labels: { service: auth-service }
-      - targets: ["host.docker.internal:9182"]
+      - targets: ["movie-service:9182"]
         labels: { service: movie-service }
-      - targets: ["host.docker.internal:9183"]
+      - targets: ["theatre-service:9183"]
         labels: { service: theatre-service }
-      - targets: ["host.docker.internal:9184"]
+      - targets: ["showtime-service:9184"]
         labels: { service: showtime-service }
-      - targets: ["host.docker.internal:9185"]
+      - targets: ["inventory-service:9185"]
         labels: { service: inventory-service }
-      - targets: ["host.docker.internal:9186"]
+      - targets: ["booking-service:9186"]
         labels: { service: booking-service }
-      - targets: ["host.docker.internal:9187"]
+      - targets: ["payment-service:9187"]
         labels: { service: payment-service }
-      - targets: ["host.docker.internal:9188"]
+      - targets: ["notification-service:9188"]
         labels: { service: notification-service }
-      - targets: ["host.docker.internal:9189"]
+      - targets: ["search-service:9189"]
         labels: { service: search-service }
-      - targets: ["host.docker.internal:9190"]
+      - targets: ["admin-service:9190"]
         labels: { service: admin-service }
-      - targets: ["host.docker.internal:9191"]
+      - targets: ["user-service:9191"]
         labels: { service: user-service }
-      - targets: ["host.docker.internal:9192"]
+      - targets: ["review-service:9192"]
         labels: { service: review-service }
-      - targets: ["host.docker.internal:9193"]
+      - targets: ["recommendation-service:9193"]
         labels: { service: recommendation-service }
 
   - job_name: zipkin

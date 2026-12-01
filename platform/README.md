@@ -2,15 +2,20 @@
 
 Java 17 and Spring Boot 3 multi-module workspace. It currently contains the Spring Cloud Gateway, authentication, user profile, movie catalogue, theatre management, showtime, seat inventory, booking, payment, notification, search, review/rating, and admin services. Stateful services own their PostgreSQL databases and Flyway schemas; admin-service delegates catalogue writes and has no database of its own.
 
-## Start local infrastructure
+## Run the complete platform in containers
 
-From `platform/`, start the local PostgreSQL databases and Kafka broker:
+From `platform/`, build the 14 Spring Boot images and start the services, PostgreSQL databases, Kafka, and monitoring stack:
 
 ```sh
-docker compose up -d auth-postgres movie-postgres theatre-postgres showtime-postgres inventory-postgres booking-postgres payment-postgres notification-postgres search-postgres user-postgres review-postgres recommendation-postgres kafka zipkin prometheus grafana
+docker compose up --build -d
+docker compose ps
 ```
 
-Prometheus scrapes each service's `/actuator/prometheus` endpoint on its separate management port (9180–9193). Grafana is at `http://localhost:3000` (local defaults `admin` / `admin`); Zipkin is at `http://localhost:9411`. These monitoring ports are bound to loopback by Compose, and Grafana's default credentials are for local development only. When services run on the host, Prometheus reaches them through Docker Desktop's `host.docker.internal`; if services move into Compose/Kubernetes, update Prometheus targets to their service DNS names and keep management endpoints on a private network.
+The API is available through the gateway at `http://localhost:8080`. Service ports 8081–8093 and PostgreSQL ports 5433–5444 are also bound to loopback for local debugging; the management ports 9180–9193 stay inside the Compose network. Follow logs with `docker compose logs -f api-gateway`, and stop the stack with `docker compose down` (named database and monitoring volumes remain intact).
+
+Images use the shared multi-stage [Dockerfile](Dockerfile): Maven packages one selected module and its reactor dependencies, and the runtime stage runs the executable Spring Boot jar as a non-root user. Compose waits for database, Kafka, and dependent service health checks before starting callers.
+
+Prometheus scrapes each service's `/actuator/prometheus` endpoint by Compose DNS on management ports 9180–9193. Grafana is at `http://localhost:3000` (local defaults `admin` / `admin`); Zipkin is at `http://localhost:9411`. Monitoring UI ports are bound to loopback, and Grafana's default credentials are for local development only. If running services directly on the host instead of Compose, change Prometheus targets to the host's management ports and keep management endpoints on a private network.
 
 Micrometer publishes HTTP, JVM, Hikari, and Kafka metrics. Brave tracing exports sampled HTTP and Kafka observations to Zipkin, and trace/span IDs are added to application log correlation fields. The default trace sampling rate is 10%; set `TRACING_SAMPLING_PROBABILITY=1.0` for local trace walkthroughs, then use a lower rate sized for production traffic. Grafana provisions a service overview dashboard, and Prometheus evaluates starter alerts for 5xx rate, p95 latency, and pending database connections. Alert notification routing and centralized log storage are not configured yet.
 
